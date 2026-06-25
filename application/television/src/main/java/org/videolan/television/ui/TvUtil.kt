@@ -29,6 +29,7 @@ import android.graphics.drawable.BitmapDrawable
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore.Video.VideoColumns.CATEGORY
+import android.widget.Toast
 import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
@@ -46,6 +47,7 @@ import org.videolan.medialibrary.media.DummyItem
 import org.videolan.medialibrary.media.MediaLibraryItem
 import org.videolan.moviepedia.database.models.MediaMetadataWithImages
 import org.videolan.resources.CATEGORY_ALBUMS
+import org.videolan.resources.HEADER_ADD_STREAM
 import org.videolan.resources.HEADER_CATEGORIES
 import org.videolan.resources.HEADER_DIRECTORIES
 import org.videolan.resources.HEADER_NETWORK
@@ -58,7 +60,6 @@ import org.videolan.resources.UPDATE_TIME
 import org.videolan.television.ui.audioplayer.AudioPlayerActivity
 import org.videolan.television.ui.browser.TVActivity
 import org.videolan.television.ui.browser.VerticalGridActivity
-import org.videolan.television.ui.details.MediaListActivity
 import org.videolan.tools.HttpImageLoader
 import org.videolan.tools.PLAYLIST_MODE_VIDEO
 import org.videolan.tools.Settings
@@ -148,9 +149,10 @@ object TvUtil {
         when (item) {
             is MediaWrapper -> when (item.type) {
                 MediaWrapper.TYPE_DIR -> {
-                    val intent = Intent(activity, VerticalGridActivity::class.java)
-                    intent.putExtra(MainTvActivity.BROWSER_TYPE, if ("file" == item.uri.scheme) HEADER_DIRECTORIES else HEADER_NETWORK)
-                    intent.data = item.uri
+                    val intent = Intent(activity, BrowserActivity::class.java)
+                    intent.putExtra(EXTRA_ITEM, item)
+                    intent.putExtra(CATEGORY, CATEGORY_ALBUMS)
+                    intent.putExtra(MainTvActivity.BROWSER_TYPE, HEADER_CATEGORIES)
                     activity.startActivity(intent)
                 }
                 else -> {
@@ -158,7 +160,7 @@ object TvUtil {
                 }
             }
             is DummyItem -> when (item.id) {
-                HEADER_STREAM -> {
+                HEADER_STREAM, HEADER_ADD_STREAM -> {
                     val intent = Intent(activity, TVActivity::class.java)
                     intent.putExtra(MainTvActivity.BROWSER_TYPE, HEADER_STREAM)
                     activity.startActivity(intent)
@@ -202,7 +204,7 @@ object TvUtil {
                 }
             }
             is DummyItem -> when (item.id) {
-                HEADER_STREAM -> {
+                HEADER_STREAM, HEADER_ADD_STREAM -> {
                     val intent = Intent(activity, TVActivity::class.java)
                     intent.putExtra(MainTvActivity.BROWSER_TYPE, HEADER_STREAM)
                     activity.startActivity(intent)
@@ -245,7 +247,7 @@ object TvUtil {
                 }
             }
             is DummyItem -> when (item.id) {
-                HEADER_STREAM -> {
+                HEADER_STREAM, HEADER_ADD_STREAM -> {
                     val intent = Intent(activity, TVActivity::class.java)
                     intent.putExtra(MainTvActivity.BROWSER_TYPE, HEADER_STREAM)
                     activity.startActivity(intent)
@@ -279,7 +281,7 @@ object TvUtil {
     fun openAudioCategory(context: Activity, mediaLibraryItem: MediaLibraryItem) {
         when (mediaLibraryItem.itemType) {
             MediaLibraryItem.TYPE_ALBUM, MediaLibraryItem.TYPE_PLAYLIST -> {
-                val intent = Intent(context, MediaListActivity::class.java)
+                val intent = Intent(context, AlbumPlaylistActivity::class.java)
                 intent.putExtra(EXTRA_ITEM, mediaLibraryItem)
                 context.startActivity(intent)
             }
@@ -287,8 +289,18 @@ object TvUtil {
                 val list = ArrayList<MediaWrapper>().apply { add(mediaLibraryItem as MediaWrapper) }
                 playAudioList(context, list, 0)
             }
-            else -> {
+            MediaLibraryItem.TYPE_ARTIST -> {
                 val intent = Intent(context, VerticalGridActivity::class.java)
+                intent.putExtra(EXTRA_ITEM, mediaLibraryItem)
+                intent.putExtra(CATEGORY, CATEGORY_ALBUMS)
+                intent.putExtra(MainTvActivity.BROWSER_TYPE, HEADER_CATEGORIES)
+                context.startActivity(intent)
+            }
+            MediaLibraryItem.TYPE_GENRE -> {
+                Toast.makeText(context, context.getString(R.string.not_implemented), Toast.LENGTH_SHORT).show()
+            }
+            else -> {
+                val intent = Intent(context, BrowserActivity::class.java)
                 intent.putExtra(EXTRA_ITEM, mediaLibraryItem)
                 intent.putExtra(CATEGORY, CATEGORY_ALBUMS)
                 intent.putExtra(MainTvActivity.BROWSER_TYPE, HEADER_CATEGORIES)
