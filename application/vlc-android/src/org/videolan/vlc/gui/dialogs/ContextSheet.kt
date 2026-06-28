@@ -74,6 +74,8 @@ import org.videolan.vlc.util.ContextOption.CTX_PLAY_FROM_START
 import org.videolan.vlc.util.ContextOption.CTX_PLAY_NEXT
 import org.videolan.vlc.util.ContextOption.CTX_PLAY_SHUFFLE
 import org.videolan.vlc.util.ContextOption.CTX_QUICK_PLAY
+import org.videolan.vlc.util.ContextOption.CTX_FOLDER_INCOGNITO_ON
+import org.videolan.vlc.util.ContextOption.CTX_FOLDER_INCOGNITO_OFF
 import org.videolan.vlc.util.ContextOption.CTX_REMOVE_FROM_PLAYLIST
 import org.videolan.vlc.util.ContextOption.CTX_REMOVE_GROUP
 import org.videolan.vlc.util.ContextOption.CTX_RENAME
@@ -193,6 +195,8 @@ class ContextSheet : VLCBottomSheetDialogFragment() {
         if (flags.contains(CTX_GO_TO_FOLDER)) add(Simple(CTX_GO_TO_FOLDER, getString(R.string.go_to_folder), R.drawable.ic_browse_parent))
         if (flags.contains(CTX_CUSTOM_REMOVE)) add(Simple(CTX_CUSTOM_REMOVE, getString(R.string.remove_custom_path), R.drawable.ic_delete))
         if (flags.contains(CTX_BAN_FOLDER)) add(Simple(CTX_BAN_FOLDER, getString(R.string.group_ban_folder), R.drawable.ic_hide_source))
+        if (flags.contains(CTX_FOLDER_INCOGNITO_ON)) add(Simple(CTX_FOLDER_INCOGNITO_ON, getString(R.string.folder_incognito_enable), R.drawable.ic_incognito))
+        if (flags.contains(CTX_FOLDER_INCOGNITO_OFF)) add(Simple(CTX_FOLDER_INCOGNITO_OFF, getString(R.string.folder_incognito_disable), R.drawable.ic_incognito))
     }
 
     inner class ContextAdapter : RecyclerView.Adapter<ContextAdapter.ViewHolder>() {

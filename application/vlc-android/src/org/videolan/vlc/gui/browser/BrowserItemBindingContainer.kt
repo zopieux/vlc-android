@@ -111,6 +111,14 @@ class BrowserItemBindingContainer(val binding: ViewDataBinding) {
         }
     }
 
+    fun setIsIncognito(isIncognito: Boolean) {
+        when (binding) {
+            is CardBrowserItemBinding -> binding.isIncognito = isIncognito
+            is BrowserItemBinding -> binding.isIncognito = isIncognito
+            else -> throw IllegalStateException("Binding should be either a CardBrowserItemBinding or BrowserItemBinding")
+        }
+    }
+
     fun setIsPlayed(context: Context, played:Boolean) {
         if (!Settings.getInstance(context).getBoolean(PLAYBACK_HISTORY, true)) return
         when (binding) {

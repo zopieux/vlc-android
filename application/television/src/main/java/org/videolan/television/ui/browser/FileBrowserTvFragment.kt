@@ -253,6 +253,9 @@ class FileBrowserTvFragment : BaseBrowserTvFragment<MediaLibraryItem>(), PathAda
         (viewModel as IPathOperationDelegate).getAndRemoveDestination()?.let {
             browse(it, true)
         }
+        if (::adapter.isInitialized) {
+            (adapter as? RecyclerView.Adapter<*>)?.notifyDataSetChanged()
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

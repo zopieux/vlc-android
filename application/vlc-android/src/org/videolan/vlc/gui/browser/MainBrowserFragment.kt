@@ -26,6 +26,7 @@ package org.videolan.vlc.gui.browser
 
 import android.content.Intent
 import android.os.Bundle
+import android.widget.Toast
 import android.view.LayoutInflater
 import android.view.Menu
 import android.view.MenuItem
@@ -78,6 +79,8 @@ import org.videolan.vlc.util.ContextOption.CTX_FAV_ADD
 import org.videolan.vlc.util.ContextOption.CTX_FAV_EDIT
 import org.videolan.vlc.util.ContextOption.CTX_FAV_REMOVE
 import org.videolan.vlc.util.ContextOption.CTX_PLAY
+import org.videolan.vlc.util.ContextOption.CTX_FOLDER_INCOGNITO_ON
+import org.videolan.vlc.util.ContextOption.CTX_FOLDER_INCOGNITO_OFF
 import org.videolan.vlc.util.FlagSet
 import org.videolan.vlc.util.Permissions
 import org.videolan.vlc.util.isSchemeFavoriteEditable
@@ -440,6 +443,11 @@ class MainBrowserFragment : BaseFragment(), View.OnClickListener, CtxActionRecei
                 val mw = item as MediaWrapper
                 if (mw.uri.scheme == "content" || mw.uri.scheme == OTG_SCHEME) return@launch
                 val flags = FlagSet(ContextOption::class.java).apply {
+                    if (Settings.isFolderIncognito(mw.uri, requireActivity())) {
+                        add(CTX_FOLDER_INCOGNITO_OFF)
+                    } else {
+                        add(CTX_FOLDER_INCOGNITO_ON)
+                    }
                     val isEmpty = (viewModel as? BrowserModel)?.isFolderEmpty(mw) != false
                     if (!isEmpty) add(CTX_PLAY)
                     val isFileBrowser = isFile && item.uri.scheme == "file"
@@ -476,6 +484,16 @@ class MainBrowserFragment : BaseFragment(), View.OnClickListener, CtxActionRecei
             CTX_ADD_FOLDER_PLAYLIST -> requireActivity().addToPlaylistAsync(mw.uri.toString(), false, mw.title)
             CTX_ADD_FOLDER_AND_SUB_PLAYLIST -> requireActivity().addToPlaylistAsync(mw.uri.toString(), true, mw.title)
             CTX_FAV_EDIT -> showAddServerDialog(mw)
+            CTX_FOLDER_INCOGNITO_ON -> {
+                Settings.setFolderIncognito(mw.uri, requireActivity(), true)
+                Toast.makeText(requireActivity(), R.string.folder_incognito_enable, Toast.LENGTH_SHORT).show()
+                adapter.notifyItemChanged(position)
+            }
+            CTX_FOLDER_INCOGNITO_OFF -> {
+                Settings.setFolderIncognito(mw.uri, requireActivity(), false)
+                Toast.makeText(requireActivity(), R.string.folder_incognito_disable, Toast.LENGTH_SHORT).show()
+                adapter.notifyItemChanged(position)
+            }
             else -> {}
         }
     }

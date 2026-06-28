@@ -272,6 +272,12 @@ class MainTvFragment : BrowseSupportFragment(), OnItemViewSelectedListener, OnIt
     override fun onResume() {
         super.onResume()
         badgeDrawable = ContextCompat.getDrawable(requireContext(), if (Settings.incognitoMode) R.drawable.ic_incognito else R.drawable.icon)
+        if (this::favoritesAdapter.isInitialized) {
+            favoritesAdapter.notifyArrayItemRangeChanged(0, favoritesAdapter.size())
+        }
+        if (this::browserAdapter.isInitialized) {
+            browserAdapter.notifyArrayItemRangeChanged(0, browserAdapter.size())
+        }
     }
 
     private fun manageDonationVisibility(donateCard: GenericCardItem) {

@@ -89,6 +89,10 @@
                 type="boolean" />
 
         <variable
+                name="isIncognito"
+                type="boolean" />
+
+        <variable
                 name="imageWidth"
                 type="int" />
 
@@ -159,6 +163,17 @@
                 android:visibility="@{seen == 0L || !showSeen ? View.GONE : View.VISIBLE}"
                 vlc:layout_constraintEnd_toEndOf="@+id/media_cover"
                 vlc:layout_constraintTop_toTopOf="@+id/media_cover" />
+
+        <androidx.appcompat.widget.AppCompatImageView
+                android:id="@+id/ml_item_incognito"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:background="@drawable/rounded_corners_black_bottom_left"
+                android:padding="3dp"
+                android:visibility="@{isIncognito ? View.VISIBLE : View.GONE}"
+                vlc:layout_constraintEnd_toEndOf="@+id/media_cover"
+                vlc:layout_constraintTop_toTopOf="@+id/media_cover"
+                vlc:srcCompat="@drawable/ic_invisible" />
 
 
         <TextView

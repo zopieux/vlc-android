@@ -26,6 +26,7 @@ import android.content.Intent
 import android.graphics.Rect
 import android.net.Uri
 import android.os.Bundle
+import android.widget.Toast
 import android.util.Log
 import android.view.LayoutInflater
 import android.view.Menu
@@ -143,6 +144,8 @@ import org.videolan.vlc.util.ContextOption.CTX_PLAY_AS_AUDIO
 import org.videolan.vlc.util.ContextOption.CTX_PLAY_NEXT
 import org.videolan.vlc.util.ContextOption.CTX_QUICK_PLAY
 import org.videolan.vlc.util.ContextOption.CTX_RENAME
+import org.videolan.vlc.util.ContextOption.CTX_FOLDER_INCOGNITO_ON
+import org.videolan.vlc.util.ContextOption.CTX_FOLDER_INCOGNITO_OFF
 import org.videolan.vlc.util.FlagSet
 import org.videolan.vlc.util.LifecycleAwareScheduler
 import org.videolan.vlc.util.Permissions
@@ -798,6 +801,11 @@ abstract class BaseBrowserFragment : MediaBrowserFragment<BrowserModel>(), IRefr
                 if (!isRootDirectory && this@BaseBrowserFragment is FileBrowserFragment && Settings.getInstance(requireActivity()).getBoolean(KEY_QUICK_PLAY, false)) add(CTX_QUICK_PLAY)
                 if (!isRootDirectory && this is FileBrowserFragment) add(CTX_DELETE)
                 if (mw.type == MediaWrapper.TYPE_DIR) {
+                    if (Settings.isFolderIncognito(mw.uri, requireActivity())) {
+                        add(CTX_FOLDER_INCOGNITO_OFF)
+                    } else {
+                        add(CTX_FOLDER_INCOGNITO_ON)
+                    }
                     if (!isRootDirectory && this@BaseBrowserFragment is FileBrowserFragment) add(CTX_BAN_FOLDER)
                     val isEmpty = viewModel.isFolderEmpty(mw)
                     if (!isEmpty) add(CTX_PLAY)
@@ -909,6 +917,16 @@ abstract class BaseBrowserFragment : MediaBrowserFragment<BrowserModel>(), IRefr
             ContextOption.CTX_MARK_AS_PLAYED -> {
                 mw.setPlayCount(mw.seen + 1L)
                 mw.seen = mw.seen + 1L
+                adapter.notifyItemChanged(position)
+            }
+            CTX_FOLDER_INCOGNITO_ON -> {
+                Settings.setFolderIncognito(mw.uri, requireActivity(), true)
+                Toast.makeText(requireActivity(), R.string.folder_incognito_enable, Toast.LENGTH_SHORT).show()
+                adapter.notifyItemChanged(position)
+            }
+            CTX_FOLDER_INCOGNITO_OFF -> {
+                Settings.setFolderIncognito(mw.uri, requireActivity(), false)
+                Toast.makeText(requireActivity(), R.string.folder_incognito_disable, Toast.LENGTH_SHORT).show()
                 adapter.notifyItemChanged(position)
             }
 

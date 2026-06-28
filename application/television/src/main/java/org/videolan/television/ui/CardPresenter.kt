@@ -42,9 +42,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.videolan.medialibrary.Tools
+import android.view.Gravity
+import android.widget.FrameLayout
+import org.videolan.medialibrary.interfaces.media.Folder
 import org.videolan.medialibrary.interfaces.media.MediaWrapper
 import org.videolan.medialibrary.media.DummyItem
 import org.videolan.medialibrary.media.MediaLibraryItem
+import org.videolan.medialibrary.media.Storage
 import org.videolan.moviepedia.models.resolver.ResolverMedia
 import org.videolan.resources.AppContextProvider
 import org.videolan.resources.BuildConfig
@@ -163,7 +167,7 @@ class CardPresenter(private val context: FragmentActivity, private val isPoster:
     }
 
     override fun onCreateViewHolder(parent: ViewGroup): ViewHolder {
-        val cardView = ImageCardView(context)
+        val cardView = IncognitoImageCardView(context)
         cardView.isFocusable = true
         cardView.isFocusableInTouchMode = true
         cardView.setBackgroundColor(ContextCompat.getColor(context, R.color.lb_details_overview_bg_color))
@@ -211,6 +215,7 @@ class CardPresenter(private val context: FragmentActivity, private val isPoster:
         } else if (item is DummyItem && (item.id == CATEGORY_NOW_PLAYING_PAUSED || item.id == CATEGORY_NOW_PLAYING_PIP_PAUSED)){
             holder.cardView.badgeImage = ContextCompat.getDrawable(context, R.drawable.ic_now_playing_paused)
         }
+        updateIncognito(holder.cardView, item)
     }
 
     fun animateBadge(cardView: ImageCardView) {
@@ -223,6 +228,33 @@ class CardPresenter(private val context: FragmentActivity, private val isPoster:
             }
         })
         badge.start()
+    }
+
+    private fun updateIncognito(cardView: ImageCardView, item: Any) {
+        val itemUri = when (item) {
+            is MediaWrapper -> if (item.type == MediaWrapper.TYPE_DIR) item.uri else null
+            is Folder -> Uri.parse(item.mMrl)
+            is Storage -> item.uri
+            else -> null
+        }
+        val isIncognito = itemUri != null && Settings.isFolderIncognito(itemUri, context)
+
+        // Clean up any previously added custom view to avoid banners/leak issues
+        val oldView = cardView.findViewById<View>(R.id.ml_item_incognito)
+        if (oldView != null) {
+            (oldView.parent as? ViewGroup)?.removeView(oldView)
+        }
+        val parentGroup = cardView.mainImageView.parent as? ViewGroup
+        if (parentGroup != null) {
+            val oldViewInParent = parentGroup.findViewById<View>(R.id.ml_item_incognito)
+            if (oldViewInParent != null) {
+                parentGroup.removeView(oldViewInParent)
+            }
+        }
+
+        if (cardView is IncognitoImageCardView) {
+            cardView.isIncognito = isIncognito
+        }
     }
 
     override fun onViewDetachedFromWindow(viewHolder: Presenter.ViewHolder?) {
@@ -264,6 +296,7 @@ class CardPresenter(private val context: FragmentActivity, private val isPoster:
                     }
                 }
             }
+            updateIncognito(holder.cardView, item)
         }
     }
 
@@ -282,5 +315,41 @@ class CardPresenter(private val context: FragmentActivity, private val isPoster:
         private val CARD_WIDTH_POSTER = 190.dp
         private val CARD_HEIGHT_POSTER = 285.dp
 
+    }
+}
+
+class IncognitoImageCardView(context: android.content.Context) : ImageCardView(context) {
+    var isIncognito = false
+        set(value) {
+            if (field != value) {
+                field = value
+                setMainImage(baseDrawable)
+            }
+        }
+    private var baseDrawable: Drawable? = null
+
+    override fun setMainImage(drawable: Drawable?) {
+        var targetDrawable = drawable
+        if (drawable != null && drawable !is android.graphics.drawable.LayerDrawable) {
+            baseDrawable = drawable
+        }
+        if (isIncognito && baseDrawable != null) {
+            val invisibleDrawable = ContextCompat.getDrawable(context, R.drawable.ic_invisible)
+            if (invisibleDrawable != null) {
+                val layers = arrayOf(baseDrawable!!, invisibleDrawable)
+                val layerDrawable = android.graphics.drawable.LayerDrawable(layers)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    layerDrawable.setLayerGravity(1, Gravity.TOP or Gravity.END)
+                    layerDrawable.setLayerWidth(1, 24.dp)
+                    layerDrawable.setLayerHeight(1, 24.dp)
+                    layerDrawable.setLayerInsetTop(1, 4.dp)
+                    layerDrawable.setLayerInsetRight(1, 4.dp)
+                } else {
+                    layerDrawable.setLayerInset(1, baseDrawable!!.intrinsicWidth - 28.dp, 4.dp, 4.dp, baseDrawable!!.intrinsicHeight - 28.dp)
+                }
+                targetDrawable = layerDrawable
+            }
+        }
+        super.setMainImage(targetDrawable)
     }
 }

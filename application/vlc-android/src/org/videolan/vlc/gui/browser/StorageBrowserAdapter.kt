@@ -45,6 +45,7 @@ import org.videolan.vlc.R
 import org.videolan.vlc.gui.helpers.MedialibraryUtils
 import org.videolan.vlc.gui.helpers.ThreeStatesCheckbox
 import org.videolan.vlc.repository.DirectoryRepository
+import org.videolan.tools.Settings
 import org.videolan.vlc.util.getDescriptionSpan
 import org.videolan.vlc.util.isSchemeFile
 
@@ -71,6 +72,8 @@ class StorageBrowserAdapter(browserContainer: BrowserContainer<MediaLibraryItem>
             if (storage.title.isNullOrBlank()) storage.title = title
             vh.bindingContainer.setItem(storage)
             vh.bindingContainer.setIsTv(AndroidDevices.isTv)
+            val isIncognito = Settings.isFolderIncognito(uri, vh.binding.root.context)
+            vh.bindingContainer.setIsIncognito(isIncognito)
             updateJob?.join()
             if (updateJob?.isCancelled == true) return@launch
             val hasContextMenu = customDirsLocation.contains(storagePath.stripTrailingSlash()) && !multiSelectHelper.inActionMode
@@ -89,6 +92,7 @@ class StorageBrowserAdapter(browserContainer: BrowserContainer<MediaLibraryItem>
             }
             if(AndroidDevices.isTv && !browserContainer.isRootDirectory) vh.bindingContainer.banIcon.visibility = View.VISIBLE
             vh.bindingContainer.setCheckEnabled(!browserContainer.scannedDirectory)
+            vh.binding.executePendingBindings()
         }
     }
 

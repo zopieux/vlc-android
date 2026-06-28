@@ -61,6 +61,7 @@ import org.videolan.resources.util.parcelableList
 import org.videolan.television.ui.browser.VerticalGridActivity
 import org.videolan.tools.HttpImageLoader
 import org.videolan.tools.retrieveParent
+import org.videolan.tools.Settings
 import org.videolan.vlc.BuildConfig
 import org.videolan.vlc.R
 import org.videolan.vlc.gui.DialogActivity
@@ -97,6 +98,9 @@ private const val ID_REMOVE_FROM_HISTORY = 12
 private const val ID_NAVIGATE_PARENT = 13
 private const val ID_FAVORITE_EDIT = 14
 private const val ID_DELETE = 15
+private const val ID_FOLDER_INCOGNITO_ENABLE = 16
+private const val ID_FOLDER_INCOGNITO_DISABLE = 17
+private const val ID_FOLDER_INCOGNITO_KEY = 18
 const val EXTRA_FROM_HISTORY = "from_history"
 const val EXTRA_ITEM = "item"
 const val EXTRA_MEDIA = "media"
@@ -337,6 +341,8 @@ class MediaItemDetailsFragment : DetailsSupportFragment(), CoroutineScope by Mai
         val actionAdd = Action(ID_FAVORITE_ADD.toLong(), getString(R.string.favorites_add))
         val actionEdit = Action(ID_FAVORITE_EDIT.toLong(), getString(R.string.favorites_edit))
         val actionDelete = Action(ID_FAVORITE_DELETE.toLong(), getString(R.string.favorites_remove))
+        val actionIncognitoEnable = Action(ID_FOLDER_INCOGNITO_ENABLE.toLong(), getString(R.string.folder_incognito_enable))
+        val actionIncognitoDisable = Action(ID_FOLDER_INCOGNITO_DISABLE.toLong(), getString(R.string.folder_incognito_disable))
 
         rowPresenter.backgroundColor = ContextCompat.getColor(activity, R.color.orange500)
         rowPresenter.onActionClickedListener = OnActionClickedListener { action ->
@@ -417,6 +423,16 @@ class MediaItemDetailsFragment : DetailsSupportFragment(), CoroutineScope by Mai
                     TvUtil.showMediaDetail(requireActivity(), it)
                     requireActivity().finish()
                 }
+                ID_FOLDER_INCOGNITO_ENABLE -> {
+                    Settings.setFolderIncognito(viewModel.media.uri, requireActivity(), true)
+                    actionsAdapter.set(ID_FOLDER_INCOGNITO_KEY, actionIncognitoDisable)
+                    rowsAdapter.notifyArrayItemRangeChanged(0, rowsAdapter.size())
+                }
+                ID_FOLDER_INCOGNITO_DISABLE -> {
+                    Settings.setFolderIncognito(viewModel.media.uri, requireActivity(), false)
+                    actionsAdapter.set(ID_FOLDER_INCOGNITO_KEY, actionIncognitoEnable)
+                    rowsAdapter.notifyArrayItemRangeChanged(0, rowsAdapter.size())
+                }
             }
         }
         selector.addClassPresenter(DetailsOverviewRow::class.java, rowPresenter)
@@ -427,8 +443,8 @@ class MediaItemDetailsFragment : DetailsSupportFragment(), CoroutineScope by Mai
         lifecycleScope.launchWhenStarted {
             val cover = if (viewModel.media.type == MediaWrapper.TYPE_AUDIO || viewModel.media.type == MediaWrapper.TYPE_VIDEO)
                 withContext(Dispatchers.IO) { AudioUtil.readCoverBitmap(viewModel.mediaItemDetails.artworkUrl, 512) }
-            else if (viewModel.media.type == MediaWrapper.TYPE_ALL) {
-              withContext(Dispatchers.IO) { AudioUtil.fetchCoverBitmap(viewModel.media.uri.toString(), 512) }
+            else if (viewModel.media.type == MediaWrapper.TYPE_ALL || viewModel.media.type == MediaWrapper.TYPE_STREAM) {
+               withContext(Dispatchers.IO) { AudioUtil.fetchCoverBitmap(viewModel.media.uri.toString(), 512) }
             } else null
             val browserFavExists = browserFavRepository.browserFavExists(viewModel.mediaItemDetails.location!!.toUri())
             val isDir = viewModel.media.type == MediaWrapper.TYPE_DIR
@@ -445,6 +461,8 @@ class MediaItemDetailsFragment : DetailsSupportFragment(), CoroutineScope by Mai
                 actionsAdapter.set(ID_BROWSE, Action(ID_BROWSE.toLong(), res.getString(R.string.browse_folder)))
                 if (canSave) actionsAdapter.set(ID_FAVORITE, if (browserFavExists) actionDelete else actionAdd)
                 if (isDir && isNetwork && browserFavExists) actionsAdapter.set(ID_FAVORITE_EDIT, actionEdit)
+                val isIncognito = Settings.isFolderIncognito(viewModel.media.uri, requireActivity())
+                actionsAdapter.set(ID_FOLDER_INCOGNITO_KEY, if (isIncognito) actionIncognitoDisable else actionIncognitoEnable)
             } else if (viewModel.media.type == MediaWrapper.TYPE_AUDIO) {
                 // Add images and action buttons to the details view
                 if (cover == null) {
@@ -479,14 +497,19 @@ class MediaItemDetailsFragment : DetailsSupportFragment(), CoroutineScope by Mai
                 //todo reenable entry point when ready
                 if (BuildConfig.DEBUG) actionsAdapter.set(ID_GET_INFO, Action(ID_GET_INFO.toLong(), res.getString(R.string.find_metadata)))
                 if (viewModel.media.uri.scheme.isSchemeFile()) actionsAdapter.set(ID_DELETE, Action(ID_DELETE.toLong(), res.getString(R.string.delete)))
-            } else if (viewModel.media.type == MediaWrapper.TYPE_ALL) {
+            } else if (viewModel.media.type == MediaWrapper.TYPE_ALL || viewModel.media.type == MediaWrapper.TYPE_STREAM) {
                 if (cover == null) {
                     detailsOverview.imageDrawable = ContextCompat.getDrawable(activity, R.drawable.ic_default_cone)
                 } else {
                     detailsOverview.setImageBitmap(context, cover)
                     loadBackdrop(null, cover)
                 }
+                if (fromHistory) {
+                    actionsAdapter.set(ID_REMOVE_FROM_HISTORY, Action(ID_REMOVE_FROM_HISTORY.toLong(), res.getString(R.string.remove_from_history)))
+                }
                 if (viewModel.media.uri.retrieveParent() != null) actionsAdapter.set(ID_NAVIGATE_PARENT, Action(ID_NAVIGATE_PARENT.toLong(), res.getString(R.string.go_to_folder)))
+                actionsAdapter.set(ID_PLAY, Action(ID_PLAY.toLong(), res.getString(R.string.play)))
+                actionsAdapter.set(ID_PLAYLIST, Action(ID_PLAYLIST.toLong(), res.getString(R.string.add_to_playlist)))
             }
             adapter = rowsAdapter
             detailsOverview.actionsAdapter = actionsAdapter

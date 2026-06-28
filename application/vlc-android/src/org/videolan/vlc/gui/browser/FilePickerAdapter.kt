@@ -26,6 +26,7 @@ package org.videolan.vlc.gui.browser
 import androidx.databinding.ViewDataBinding
 import org.videolan.medialibrary.interfaces.media.MediaWrapper
 import org.videolan.medialibrary.media.MediaLibraryItem
+import org.videolan.tools.Settings
 
 class FilePickerAdapter internal constructor(browserContainer: BrowserContainer<MediaLibraryItem>) : BaseBrowserAdapter(browserContainer) {
 
@@ -36,5 +37,7 @@ class FilePickerAdapter internal constructor(browserContainer: BrowserContainer<
         h.bindingContainer.setHasContextMenu(false)
         h.bindingContainer.setProtocol(null)
         h.bindingContainer.setCover(getIcon(media, false))
+        val isIncognito = media.type == MediaWrapper.TYPE_DIR && Settings.isFolderIncognito(media.uri, h.binding.root.context)
+        h.bindingContainer.setIsIncognito(isIncognito)
     }
 }

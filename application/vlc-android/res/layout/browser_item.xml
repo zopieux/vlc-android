@@ -74,6 +74,10 @@
         <variable
                 name="forceCoverHiding"
                 type="boolean" />
+
+        <variable
+                name="isIncognito"
+                type="boolean" />
     </data>
 
     <androidx.constraintlayout.widget.ConstraintLayout
@@ -144,6 +148,18 @@
                 app:layout_constraintTop_toTopOf="@+id/item_icon"
                 app:layout_goneMarginStart="4dp"
                 app:srcCompat="@drawable/ic_check"
+                tools:visibility="visible" />
+
+        <ImageView
+                android:id="@+id/ml_item_incognito"
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:background="@drawable/rounded_corners_black_bottom_left"
+                android:padding="3dp"
+                android:visibility="@{isIncognito ? View.VISIBLE : View.GONE, default=gone}"
+                app:layout_constraintEnd_toEndOf="@+id/item_icon"
+                app:layout_constraintTop_toTopOf="@+id/item_icon"
+                app:srcCompat="@drawable/ic_invisible"
                 tools:visibility="visible" />
 
         <TextView

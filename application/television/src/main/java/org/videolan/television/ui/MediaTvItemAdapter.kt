@@ -16,9 +16,12 @@ import androidx.paging.PagedListAdapter
 import androidx.recyclerview.widget.DiffUtil
 import org.videolan.libvlc.util.AndroidUtil
 import org.videolan.medialibrary.Tools
+import android.net.Uri
+import org.videolan.medialibrary.interfaces.media.Folder
 import org.videolan.medialibrary.interfaces.media.Genre
 import org.videolan.medialibrary.interfaces.media.MediaWrapper
 import org.videolan.medialibrary.media.MediaLibraryItem
+import org.videolan.medialibrary.media.Storage
 import org.videolan.resources.R
 import org.videolan.resources.UPDATE_PAYLOAD
 import org.videolan.resources.interfaces.FocusListener
@@ -234,6 +237,14 @@ class MediaTvItemAdapter(type: Int, private val eventsHandler: IEventsHandler<Me
             }
             if (item is Genre)  description = binding.container.context.resources.getQuantityString(R.plurals.track_quantity, item.tracksCount, item.tracksCount)
 
+            val itemUri = when (item) {
+                is MediaWrapper -> if (item.type == MediaWrapper.TYPE_DIR) item.uri else null
+                is Folder -> Uri.parse(item.mMrl)
+                is Storage -> item.uri
+                else -> null
+            }
+            val isIncognito = itemUri != null && Settings.isFolderIncognito(itemUri, binding.root.context)
+            binding.isIncognito = isIncognito
             binding.progress = progress
             binding.isSquare = isSquare
             binding.imageWidth = 120.dp
@@ -319,6 +330,14 @@ class MediaTvItemAdapter(type: Int, private val eventsHandler: IEventsHandler<Me
             }
             if (item is Genre)  description = binding.container.context.resources.getQuantityString(R.plurals.track_quantity, item.tracksCount, item.tracksCount)
 
+            val itemUri = when (item) {
+                is MediaWrapper -> if (item.type == MediaWrapper.TYPE_DIR) item.uri else null
+                is Folder -> Uri.parse(item.mMrl)
+                is Storage -> item.uri
+                else -> null
+            }
+            val isIncognito = itemUri != null && Settings.isFolderIncognito(itemUri, binding.root.context)
+            binding.isIncognito = isIncognito
             binding.progress = progress
             binding.isSquare = isSquare
             binding.seen = seen

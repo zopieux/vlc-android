@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.SharedPreferences
 import android.os.Build
+import android.net.Uri
 import androidx.core.content.edit
 import androidx.lifecycle.MutableLiveData
 import androidx.preference.PreferenceManager
@@ -114,6 +115,39 @@ object Settings : SingletonHolder<SharedPreferences, Context>({ init(it.applicat
 
     val showTvUi : Boolean
         get() = !overrideTvUI && device.isTv || tvUI
+
+    fun isFolderIncognito(uri: Uri?, context: Context): Boolean {
+        if (uri == null) return false
+        var current: Uri? = uri
+        val prefs = getInstance(context)
+        while (current != null) {
+            val uriStr = current.toString().trim()
+            if (uriStr.isEmpty() || uriStr == "file://" || uriStr == "content://") break
+            val sanitized = if (uriStr.endsWith("/")) uriStr.substring(0, uriStr.length - 1) else uriStr
+            if (prefs.getBoolean("folder_incognito_$sanitized", false)) {
+                return true
+            }
+            val parent = current.retrieveParent()
+            if (parent == current || parent?.toString() == current.toString()) break
+            current = parent
+        }
+        return false
+    }
+
+    fun setFolderIncognito(uri: Uri, context: Context, incognito: Boolean) {
+        val uriStr = uri.toString().trim()
+        val sanitized = if (uriStr.endsWith("/")) uriStr.substring(0, uriStr.length - 1) else uriStr
+        if (incognito) {
+            getInstance(context).putSingle("folder_incognito_$sanitized", true)
+        } else {
+            getInstance(context).edit { remove("folder_incognito_$sanitized") }
+        }
+    }
+
+    fun isIncognito(uri: Uri?, context: Context): Boolean {
+        if (getInstance(context).getBoolean(KEY_INCOGNITO, false)) return true
+        return isFolderIncognito(uri, context)
+    }
 }
 
 const val KEY_CURRENT_SETTINGS_VERSION = "current_settings_version"

@@ -207,6 +207,8 @@ class FileTvItemAdapter(private val eventsHandler: IEventsHandler<MediaLibraryIt
             binding.mlItemSeen.visibility = if (seen == 0L) View.GONE else View.VISIBLE
             binding.progressBar.visibility = if (progress <= 0L) View.GONE else View.VISIBLE
             binding.badgeTV.visibility = if (resolution.isBlank()) View.GONE else View.VISIBLE
+            val isIncognito = item is MediaWrapper && item.type == MediaWrapper.TYPE_DIR && Settings.isFolderIncognito(item.uri, binding.root.context)
+            binding.isIncognito = isIncognito
         }
 
         override fun setCoverlay(selected: Boolean) {
@@ -291,6 +293,8 @@ class FileTvItemAdapter(private val eventsHandler: IEventsHandler<MediaLibraryIt
             binding.mlItemSeen.visibility = if (seen == 0L) View.GONE else View.VISIBLE
             binding.progressBar.visibility = if (progress <= 0L) View.GONE else View.VISIBLE
             binding.badgeTV.visibility = if (resolution.isBlank()) View.GONE else View.VISIBLE
+            val isIncognito = item is MediaWrapper && item.type == MediaWrapper.TYPE_DIR && Settings.isFolderIncognito(item.uri, binding.root.context)
+            binding.isIncognito = isIncognito
         }
 
         override fun setCoverlay(selected: Boolean) {

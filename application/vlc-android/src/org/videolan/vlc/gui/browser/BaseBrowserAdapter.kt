@@ -162,8 +162,11 @@ open class BaseBrowserAdapter(val browserContainer: BrowserContainer<MediaLibrar
             val vh = holder as SeparatorViewHolder
             vh.binding.title = dataset[position].title
         }
-        itemFocusChanged(position, false, (holder as MediaViewHolder).bindingContainer)
-        if (!forMain) holder.bindingContainer.setupGrid()
+        if (holder is MediaViewHolder) {
+            itemFocusChanged(position, false, holder.bindingContainer)
+            if (!forMain) holder.bindingContainer.setupGrid()
+            holder.binding.executePendingBindings()
+        }
     }
 
     override fun onBindViewHolder(holder: ViewHolder<ViewDataBinding>, position: Int, payloads: MutableList<Any>) {
@@ -184,7 +187,10 @@ open class BaseBrowserAdapter(val browserContainer: BrowserContainer<MediaLibrar
             val value = payloads[0] as Int
             if (value == UPDATE_SELECTION) holder.selectView(multiSelectHelper.isSelected(position))
         }
-        itemFocusChanged(position, false, (holder as MediaViewHolder).bindingContainer)
+        if (holder is MediaViewHolder) {
+            itemFocusChanged(position, false, holder.bindingContainer)
+            holder.binding.executePendingBindings()
+        }
     }
 
     private fun onBindMediaViewHolder(vh: MediaViewHolder, position: Int) {
@@ -196,6 +202,9 @@ open class BaseBrowserAdapter(val browserContainer: BrowserContainer<MediaLibrar
         if (media.type != MediaWrapper.TYPE_AUDIO || media.isPodcast) vh.bindingContainer.setIsPlayed(vh.bindingContainer.container.context, media.playCount > 0)
         vh.bindingContainer.setItem(media)
         vh.bindingContainer.setIsFavorite(isFavorite)
+        val isIncognito = media.type == MediaWrapper.TYPE_DIR && Settings.isFolderIncognito(media.uri, vh.binding.root.context)
+        android.util.Log.d("VLC_INCOGNITO_TEST", "Item: ${media.title}, type: ${media.type}, uri: ${media.uri}, isIncognito: $isIncognito")
+        vh.bindingContainer.setIsIncognito(isIncognito)
         val scheme = media.uri?.scheme ?: ""
         vh.bindingContainer.setHasContextMenu(((!networkRoot || isFavorite)
                 && "content" != scheme
