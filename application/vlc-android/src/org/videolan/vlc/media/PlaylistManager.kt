@@ -124,6 +124,13 @@ class PlaylistManager(val service: PlaybackService) : MediaWrapperList.EventList
         val repeating = MutableStateFlow(PlaybackStateCompat.REPEAT_MODE_NONE)
         val shuffling = MutableStateFlow(false)
         var playingAsAudio = false
+
+        private fun isPlaylistUri(uri: android.net.Uri): Boolean {
+            val uriString = uri.toString().lowercase()
+            val path = uri.path?.lowercase() ?: ""
+            return path.endsWith(".m3u8") || path.endsWith(".m3u") || path.endsWith(".xspf") || path.endsWith(".pls") || path.endsWith(".asx") ||
+                   uriString.contains(".m3u8") || uriString.contains(".m3u") || uriString.contains(".xspf") || uriString.contains(".pls") || uriString.contains(".asx")
+        }
     }
 
     private val medialibrary by lazy(LazyThreadSafetyMode.NONE) { Medialibrary.getInstance() }
@@ -242,6 +249,132 @@ class PlaylistManager(val service: PlaybackService) : MediaWrapperList.EventList
 
     @MainThread
     suspend fun load(list: List<MediaWrapper>, position: Int, mlUpdate: Boolean = false, avoidErasingStop:Boolean = false) {
+        var playlistList = list
+        if (list.size == 1) {
+            val media = list[0]
+            if (isPlaylistUri(media.uri) && !media.hasFlag(0x100)) {
+                media.addFlags(0x100)
+                val parsedList = withContext(Dispatchers.IO) {
+                    val streams = mutableListOf<MediaWrapper>()
+                    var playlistMedia: org.videolan.libvlc.interfaces.IMedia? = null
+                    var tempFile: java.io.File? = null
+                    try {
+                        val mediaFactory = FactoryManager.getFactory(IMediaFactory.factoryId) as IMediaFactory
+                        var localUri = media.uri
+                        val scheme = media.uri.scheme?.lowercase()
+                        if (scheme == "http" || scheme == "https") {
+                            try {
+                                Log.d(TAG, "Downloading network playlist: ${media.uri}")
+                                val url = java.net.URL(media.uri.toString())
+                                val conn = url.openConnection() as java.net.HttpURLConnection
+                                conn.connectTimeout = 8000
+                                conn.readTimeout = 8000
+                                conn.instanceFollowRedirects = true
+                                conn.setRequestProperty("User-Agent", "VLC/Android")
+                                val responseCode = conn.responseCode
+                                if (responseCode in 200..299) {
+                                    val originalPath = media.uri.path ?: ""
+                                    val dotIndex = originalPath.lastIndexOf('.')
+                                    val suffix = if (dotIndex != -1 && dotIndex < originalPath.length - 1) {
+                                        originalPath.substring(dotIndex)
+                                    } else {
+                                        val contentType = conn.contentType?.lowercase()
+                                        if (contentType != null) {
+                                            if (contentType.contains("xspf")) ".xspf"
+                                            else if (contentType.contains("mpegurl")) ".m3u8"
+                                            else if (contentType.contains("pls")) ".pls"
+                                            else ".xspf"
+                                        } else {
+                                            ".xspf"
+                                        }
+                                    }
+                                    val tFile = java.io.File.createTempFile("playlist", suffix, service.cacheDir)
+                                    tFile.deleteOnExit()
+                                    conn.inputStream.use { input ->
+                                        tFile.outputStream().use { output ->
+                                            input.copyTo(output)
+                                        }
+                                    }
+                                    tempFile = tFile
+                                    localUri = android.net.Uri.fromFile(tFile)
+                                    Log.d(TAG, "Successfully downloaded playlist to: ${tFile.absolutePath}")
+                                } else {
+                                    Log.w(TAG, "Failed to download playlist: HTTP $responseCode")
+                                }
+                            } catch (e: Exception) {
+                                Log.e(TAG, "Error downloading playlist: ${e.message}", e)
+                            }
+                        }
+
+                        playlistMedia = mediaFactory.getFromUri(VLCInstance.getInstance(service.applicationContext), localUri)
+                        Log.d(TAG, "Starting parse of: $localUri")
+                        val deferred = kotlinx.coroutines.CompletableDeferred<Unit>()
+                        playlistMedia.setEventListener { event ->
+                            if (event.type == org.videolan.libvlc.interfaces.IMedia.Event.ParsedChanged) {
+                                deferred.complete(Unit)
+                            }
+                        }
+                        val parseFlags = org.videolan.libvlc.interfaces.IMedia.Parse.ParseNetwork
+                        playlistMedia.parseAsync(parseFlags, 0)
+                        try {
+                            kotlinx.coroutines.withTimeoutOrNull(15000) {
+                                deferred.await()
+                            }
+                        } catch (e: java.lang.Exception) {
+                            e.printStackTrace()
+                        } finally {
+                            playlistMedia.setEventListener(null)
+                        }
+                        Log.d(TAG, "Parsing complete or timed out for: $localUri")
+
+                        val subItems = playlistMedia.subItems()
+                        if (subItems != null) {
+                            val count = subItems.count
+                            for (i in 0 until count) {
+                                val child = subItems.getMediaAt(i)
+                                if (child != null) {
+                                    val childTitle = child.getMeta(org.videolan.libvlc.interfaces.IMedia.Meta.Title)?.takeIf { it.isNotBlank() }
+                                        ?: child.uri.lastPathSegment?.takeIf { it.isNotBlank() }
+                                        ?: child.uri.toString()
+                                    val mw = medialibrary.addStream(child.uri.toString(), childTitle)
+                                    if (mw != null) {
+                                        mw.type = MediaWrapper.TYPE_VIDEO
+                                        streams.add(mw)
+                                    }
+                                    child.release()
+                                }
+                            }
+                            subItems.release()
+                        }
+
+                        Log.d(TAG, "Parsed playlist: ${streams.size} streams found")
+
+                        if (streams.size > 1) {
+                            val playlistName = media.uri.toString()
+                            val existing = medialibrary.getPlaylists(org.videolan.medialibrary.interfaces.media.Playlist.Type.All, false)?.firstOrNull { it.title == playlistName }
+                            existing?.delete()
+                            val playlist = medialibrary.createPlaylist(playlistName, true, false)
+                            if (playlist != null) {
+                                val ids = streams.map { it.id }.toLongArray()
+                                playlist.append(ids)
+                            }
+                        }
+                    } catch (e: java.lang.Exception) {
+                        e.printStackTrace()
+                    } finally {
+                        playlistMedia?.release()
+                        tempFile?.delete()
+                    }
+                    streams
+                }
+
+                if (parsedList.isNotEmpty()) {
+                    parsedList.forEach { it.addFlags(0x100) }
+                    playlistList = parsedList
+                }
+            }
+        }
+
         saveMediaList()
         savePosition()
         mediaList.removeEventListener(this@PlaylistManager)
@@ -249,7 +382,7 @@ class PlaylistManager(val service: PlaybackService) : MediaWrapperList.EventList
         videoBackground = false
         if (BuildConfig.BETA) {
             Log.d(TAG, "load with values: ", Exception("Call stack"))
-            list.forEach {
+            playlistList.forEach {
                 try {
                     Log.d(TAG, "Media location: ${it.uri}")
                 } catch (e: NullPointerException) {
@@ -257,7 +390,7 @@ class PlaylistManager(val service: PlaybackService) : MediaWrapperList.EventList
                 }
             }
         }
-        mediaList.replaceWith(list)
+        mediaList.replaceWith(playlistList)
         if (!hasMedia()) {
             Log.w(TAG, "Warning: empty media list, nothing to play !")
             return
@@ -366,7 +499,7 @@ class PlaylistManager(val service: PlaybackService) : MediaWrapperList.EventList
     @MainThread
     fun next(force : Boolean = false) {
         mediaList.getMedia(currentIndex)?.let {
-            if (it.type == MediaWrapper.TYPE_VIDEO || it.isPodcast) saveMediaMeta()
+            if (it.type == MediaWrapper.TYPE_VIDEO || it.type == MediaWrapper.TYPE_STREAM || it.isPodcast) saveMediaMeta()
         }
         val size = mediaList.size()
         if (force || repeating.value != PlaybackStateCompat.REPEAT_MODE_ONE) {
@@ -424,7 +557,7 @@ class PlaylistManager(val service: PlaybackService) : MediaWrapperList.EventList
 
     @MainThread
     fun previous(force: Boolean) {
-        mediaList.getMedia(currentIndex)?.let { if (it.type == MediaWrapper.TYPE_VIDEO) saveMediaMeta() }
+        mediaList.getMedia(currentIndex)?.let { if (it.type == MediaWrapper.TYPE_VIDEO || it.type == MediaWrapper.TYPE_STREAM) saveMediaMeta() }
         if (hasPrevious() &&
                 ((force || !player.seekable || (player.getCurrentTime() < PREVIOUS_LIMIT_DELAY) || (lastPrevious != -1L && System.currentTimeMillis() - lastPrevious < PREVIOUS_LIMIT_DELAY)))) {
             val size = mediaList.size()
@@ -456,7 +589,7 @@ class PlaylistManager(val service: PlaybackService) : MediaWrapperList.EventList
      */
     private fun setRepeatTypeFromSettings() {
         AppScope.launch {
-            repeating.emit(if (getCurrentMedia()?.type == MediaWrapper.TYPE_VIDEO) {
+            repeating.emit(if (getCurrentMedia()?.type == MediaWrapper.TYPE_VIDEO || getCurrentMedia()?.type == MediaWrapper.TYPE_STREAM) {
                 settings.getInt(PLAYLIST_VIDEO_REPEAT_MODE_KEY, PlaybackStateCompat.REPEAT_MODE_NONE)
             } else
                 settings.getInt(PLAYLIST_AUDIO_REPEAT_MODE_KEY, PlaybackStateCompat.REPEAT_MODE_NONE)
@@ -467,7 +600,7 @@ class PlaylistManager(val service: PlaybackService) : MediaWrapperList.EventList
     @MainThread
     fun setRepeatType(repeatType: Int) {
         AppScope.launch { repeating.emit(repeatType) }
-        if (getCurrentMedia()?.type == MediaWrapper.TYPE_VIDEO)
+        if (getCurrentMedia()?.type == MediaWrapper.TYPE_VIDEO || getCurrentMedia()?.type == MediaWrapper.TYPE_STREAM)
             settings.putSingle(PLAYLIST_VIDEO_REPEAT_MODE_KEY, repeating.value)
         else
             settings.putSingle(PLAYLIST_AUDIO_REPEAT_MODE_KEY, repeating.value)
@@ -499,8 +632,9 @@ class PlaylistManager(val service: PlaybackService) : MediaWrapperList.EventList
             mw.time = mediaFromMl.time
 
         val isInCustomPiP: Boolean = service.isInPiPMode.value ?: false
-        if (mw.type == MediaWrapper.TYPE_VIDEO && !isAppStarted() && !isInCustomPiP) videoBackground = true
-        val isVideoPlaying = mw.type == MediaWrapper.TYPE_VIDEO && player.isVideoPlaying()
+        val isVideo = mw.type == MediaWrapper.TYPE_VIDEO || mw.type == MediaWrapper.TYPE_STREAM
+        if (isVideo && !isAppStarted() && !isInCustomPiP) videoBackground = true
+        val isVideoPlaying = isVideo && player.isVideoPlaying()
         setRepeatTypeFromSettings()
         if (!videoBackground && isVideoPlaying) mw.addFlags(MediaWrapper.MEDIA_VIDEO)
         if (videoBackground) mw.addFlags(MediaWrapper.MEDIA_FORCE_AUDIO)
@@ -509,7 +643,7 @@ class PlaylistManager(val service: PlaybackService) : MediaWrapperList.EventList
         player.switchToVideo = false
         if (mw.uri.scheme == "content") withContext(Dispatchers.IO) { MediaUtils.retrieveMediaTitle(mw) }
 
-        if (mw.type != MediaWrapper.TYPE_VIDEO || isVideoPlaying || player.hasRenderer
+        if (!isVideo || isVideoPlaying || player.hasRenderer
                 || mw.hasFlag(MediaWrapper.MEDIA_FORCE_AUDIO)) {
             var uri = withContext(Dispatchers.IO) { FileUtils.getUri(mw.uri) }
             if (uri == null) {
@@ -688,7 +822,7 @@ class PlaylistManager(val service: PlaybackService) : MediaWrapperList.EventList
             if (titleIdx > 0) media.setLongMeta(MediaWrapper.META_TITLE, titleIdx.toLong())
             //checks if the [MediaPlayer] has not been reset in the meantime to prevent saving 0
             if (time != 0L || player.isPlaying())
-                if (media.type == MediaWrapper.TYPE_VIDEO || canSwitchToVideo || media.isPodcast) {
+                if (media.type == MediaWrapper.TYPE_VIDEO || media.type == MediaWrapper.TYPE_STREAM || canSwitchToVideo || media.isPodcast) {
                     if (length == 0L) {
                         media.time = -1L
                         media.position = player.lastPosition
@@ -719,7 +853,7 @@ class PlaylistManager(val service: PlaybackService) : MediaWrapperList.EventList
                         }
                     }
                 }
-            if (media.type != MediaWrapper.TYPE_VIDEO && !canSwitchToVideo && !media.isPodcast) skipMediaUpdateRefresh = true
+            if (media.type != MediaWrapper.TYPE_VIDEO && media.type != MediaWrapper.TYPE_STREAM && !canSwitchToVideo && !media.isPodcast) skipMediaUpdateRefresh = true
 
         }
     }
@@ -1328,7 +1462,7 @@ class PlaylistManager(val service: PlaybackService) : MediaWrapperList.EventList
              * necessary to mark the media as played to add them to history and increment their
              * playcount.
              */
-            if (id != 0L && currentMedia.type != MediaWrapper.TYPE_VIDEO && !canSwitchToVideo && !currentMedia.isPodcast) {
+            if (id != 0L && currentMedia.type != MediaWrapper.TYPE_VIDEO && currentMedia.type != MediaWrapper.TYPE_STREAM && !canSwitchToVideo && !currentMedia.isPodcast) {
                 currentMedia.markAsPlayed()
             }
         }

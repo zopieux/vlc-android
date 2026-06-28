@@ -176,7 +176,7 @@ fun List<MediaWrapper>.updateWithMLMeta() : MutableList<MediaWrapper> {
     val list = mutableListOf<MediaWrapper>()
     for (media in this) {
         list.add(ml.findMedia(media).apply {
-            if (type == TYPE_ALL) type = media.type
+            if (type == TYPE_ALL || (type == MediaWrapper.TYPE_STREAM && media.type == TYPE_VIDEO)) type = media.type
         })
     }
     return list
