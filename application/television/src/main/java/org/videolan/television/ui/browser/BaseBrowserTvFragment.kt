@@ -331,6 +331,26 @@ abstract class BaseBrowserTvFragment<T> : Fragment(), BrowserFragmentInterface, 
         menu.menu.findItem(R.id.ml_menu_sortby_date).isVisible = (viewModel as SortableModel).canSortByReleaseDate()
         menu.menu.findItem(R.id.ml_menu_sortby_last_modified).isVisible = (viewModel as SortableModel).canSortByLastModified()
         menu.menu.findItem(R.id.ml_menu_sortby_number).isVisible = false
+
+        val activeId = when ((viewModel as SortableModel).sort) {
+            Medialibrary.SORT_ALPHA, Medialibrary.SORT_DEFAULT -> R.id.ml_menu_sortby_name
+            Medialibrary.SORT_FILENAME -> R.id.ml_menu_sortby_filename
+            Medialibrary.SORT_DURATION -> R.id.ml_menu_sortby_length
+            Medialibrary.SORT_RELEASEDATE -> R.id.ml_menu_sortby_date
+            Medialibrary.SORT_LASTMODIFICATIONDATE -> R.id.ml_menu_sortby_last_modified
+            Medialibrary.SORT_ARTIST -> R.id.ml_menu_sortby_artist_name
+            Medialibrary.SORT_ALBUM -> R.id.ml_menu_sortby_album_name
+            Medialibrary.SORT_FILESIZE -> R.id.ml_menu_sortby_number
+            else -> null
+        }
+        if (activeId != null) {
+            val activeItem = menu.menu.findItem(activeId)
+            if (activeItem != null) {
+                val arrow = if ((viewModel as SortableModel).desc) "↓ " else "↑ "
+                activeItem.title = arrow + activeItem.title
+            }
+        }
+
         menu.setOnMenuItemClickListener(this)
         menu.show()
     }

@@ -158,6 +158,8 @@ open class BrowserModel(
 
     override fun canSortByFileNameName(): Boolean = true
 
+    override fun canSortByLastModified(): Boolean = true
+
     suspend fun toggleBanState(path: String) = withContext(Dispatchers.IO) {
         val bannedFolders = Medialibrary.getInstance().bannedFolders()
         if (MedialibraryUtils.isStrictlyBanned(path, bannedFolders.toList())) Medialibrary.getInstance().unbanFolder(path) else if (!MedialibraryUtils.isBanned(path, bannedFolders.toList())) Medialibrary.getInstance().banFolder(path)

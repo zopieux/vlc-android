@@ -78,6 +78,8 @@ import org.videolan.vlc.util.getFilenameAscComp
 import org.videolan.vlc.util.getFilenameDescComp
 import org.videolan.vlc.util.getTvAscComp
 import org.videolan.vlc.util.getTvDescComp
+import org.videolan.vlc.util.getLastModificationAscComp
+import org.videolan.vlc.util.getLastModificationDescComp
 import org.videolan.vlc.util.isBrowserMedia
 import org.videolan.vlc.util.isMedia
 import java.io.File
@@ -105,6 +107,7 @@ abstract class BrowserProvider(val context: Context, val dataset: LiveDataset<Me
         Settings.showTvUi && sort == Medialibrary.SORT_ALPHA && !desc -> false
         sort == Medialibrary.SORT_ALPHA && desc -> false
         sort == Medialibrary.SORT_ALPHA && !desc -> false
+        sort == Medialibrary.SORT_LASTMODIFICATIONDATE -> false
         (sort == Medialibrary.SORT_FILENAME || sort == Medialibrary.SORT_DEFAULT) && desc -> true
         else -> true
     }
@@ -114,6 +117,8 @@ abstract class BrowserProvider(val context: Context, val dataset: LiveDataset<Me
             url != null && url.toUri().scheme == "upnp" -> null
             sort == Medialibrary.SORT_ALPHA && desc -> descComp
             sort == Medialibrary.SORT_ALPHA && !desc -> ascComp
+            sort == Medialibrary.SORT_LASTMODIFICATIONDATE && desc -> getLastModificationDescComp(if (Settings.showTvUi) Settings.tvFoldersFirst else true)
+            sort == Medialibrary.SORT_LASTMODIFICATIONDATE && !desc -> getLastModificationAscComp(if (Settings.showTvUi) Settings.tvFoldersFirst else true)
             (sort == Medialibrary.SORT_FILENAME || sort == Medialibrary.SORT_DEFAULT) && desc -> getFilenameDescComp(nbOfDigits)
             else -> getFilenameAscComp(nbOfDigits)
         }
@@ -390,6 +395,17 @@ abstract class BrowserProvider(val context: Context, val dataset: LiveDataset<Me
             return null
         }
         media.release()
+        if (mw.uri.scheme == "file") {
+            val path = mw.uri.path
+            if (path != null) {
+                try {
+                    val file = File(path)
+                    if (file.exists()) {
+                        mw.lastModified = file.lastModified()
+                    }
+                } catch (e: Exception) {}
+            }
+        }
         if (!mw.isMedia()) {
             if (!showOnlyMultimedia || mw.isBrowserMedia()) return mw
             if (mw.isBrowserMedia()) return mw

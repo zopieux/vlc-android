@@ -353,3 +353,37 @@ fun getFilenameDescComp(nbOfDigits: Int): Comparator<MediaLibraryItem> = Compara
     filename2?.lowercase(Locale.getDefault()).sanitizeStringForAlphaCompare(nbOfDigits)?.compareTo(filename1?.lowercase(Locale.getDefault()).sanitizeStringForAlphaCompare(nbOfDigits)
             ?: "") ?: -1
 }
+
+fun getLastModificationAscComp(foldersFirst: Boolean): Comparator<MediaLibraryItem> = Comparator<MediaLibraryItem> { item1, item2 ->
+    val type1 = (item1 as? MediaWrapper)?.type
+    val type2 = (item2 as? MediaWrapper)?.type
+    if (foldersFirst || type1 == MediaWrapper.TYPE_DIR || type2 == MediaWrapper.TYPE_DIR) {
+        if (type1 == MediaWrapper.TYPE_DIR && type2 != MediaWrapper.TYPE_DIR) return@Comparator -1
+        else if (type1 != MediaWrapper.TYPE_DIR && type2 == MediaWrapper.TYPE_DIR) return@Comparator 1
+    }
+
+    val date1 = (item1 as? MediaWrapper)?.let { if (it.lastModified > 0L) it.lastModified else it.insertionDate } ?: 0L
+    val date2 = (item2 as? MediaWrapper)?.let { if (it.lastModified > 0L) it.lastModified else it.insertionDate } ?: 0L
+    if (date1 > 0L || date2 > 0L) {
+        val cmp = date1.compareTo(date2)
+        if (cmp != 0) return@Comparator cmp
+    }
+    item1?.title?.lowercase(Locale.getDefault())?.compareTo(item2?.title?.lowercase(Locale.getDefault()) ?: "") ?: -1
+}
+
+fun getLastModificationDescComp(foldersFirst: Boolean): Comparator<MediaLibraryItem> = Comparator<MediaLibraryItem> { item1, item2 ->
+    val type1 = (item1 as? MediaWrapper)?.type
+    val type2 = (item2 as? MediaWrapper)?.type
+    if (foldersFirst || type1 == MediaWrapper.TYPE_DIR || type2 == MediaWrapper.TYPE_DIR) {
+        if (type1 == MediaWrapper.TYPE_DIR && type2 != MediaWrapper.TYPE_DIR) return@Comparator -1
+        else if (type1 != MediaWrapper.TYPE_DIR && type2 == MediaWrapper.TYPE_DIR) return@Comparator 1
+    }
+
+    val date1 = (item1 as? MediaWrapper)?.let { if (it.lastModified > 0L) it.lastModified else it.insertionDate } ?: 0L
+    val date2 = (item2 as? MediaWrapper)?.let { if (it.lastModified > 0L) it.lastModified else it.insertionDate } ?: 0L
+    if (date1 > 0L || date2 > 0L) {
+        val cmp = date2.compareTo(date1)
+        if (cmp != 0) return@Comparator cmp
+    }
+    item1?.title?.lowercase(Locale.getDefault())?.compareTo(item2?.title?.lowercase(Locale.getDefault()) ?: "") ?: -1
+}
