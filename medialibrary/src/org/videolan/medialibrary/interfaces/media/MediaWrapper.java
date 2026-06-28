@@ -607,6 +607,9 @@ public abstract class MediaWrapper extends MediaLibraryItem implements Parcelabl
         String fileName = getFileName();
         if (fileName == null)
             return "";
+        // URI such as http://, udp://. Trying to remove the extension makes no sense.
+        if (fileName.contains("://"))
+            return fileName;
         int end = fileName.lastIndexOf(".");
         if (end <= 0)
             return fileName;
